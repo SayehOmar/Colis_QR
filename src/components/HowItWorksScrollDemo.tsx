@@ -311,7 +311,8 @@ export function HowItWorksScrollDemo() {
                   <p className="get-app-hint">{t("hiwScanApp")}</p>
                   <a
                     href={apkUrl}
-                    download="crossmed.apk"
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="get-app-link"
                   >
                     {t("landingAppDownload")}

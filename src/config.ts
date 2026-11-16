@@ -35,26 +35,13 @@ export const AUTH_TOKEN_KEY = "transporteur-auth-token";
 /** Canonical site origin for SEO (sitemap / llm.txt should match). */
 export { siteUrl, absoluteUrl, getRuntimeOrigin } from "./seo/site";
 
-/**
- * GitHub raw download for `public/crossmed.apk` in Colis_QR.
- * Scanning / opening this URL starts the APK download (no MediaFire).
- */
-export const GITHUB_APK_DOWNLOAD_URL =
-  "https://github.com/SayehOmar/Colis_QR/raw/main/public/crossmed.apk";
+/** Google Play listing. Scanning the site QR opens this page. */
+export const PLAY_STORE_APP_URL =
+  "https://play.google.com/store/apps/details?id=com.crossmediterraneo.crossmediterraneoApp";
 
-/**
- * Public APK install URL. Defaults to the GitHub file link.
- * Optional override: VITE_APK_URL (ignored if it still points at MediaFire).
- */
+/** Public phone-app install URL. */
 export function getApkDownloadUrl(): string {
-  const configured = (import.meta.env.VITE_APK_URL ?? "").trim();
-  if (
-    configured &&
-    !configured.toLowerCase().includes("mediafire.com")
-  ) {
-    return configured;
-  }
-  return GITHUB_APK_DOWNLOAD_URL;
+  return PLAY_STORE_APP_URL;
 }
 
 /** Resolved at module load; prefer getApkDownloadUrl() when origin may change. */

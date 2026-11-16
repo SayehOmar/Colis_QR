@@ -521,7 +521,8 @@ export default function ProfilePage() {
               <p>{t("profileAppQrSupport")}</p>
               <a
                 href={apkUrl}
-                download="crossmed.apk"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="app-link mt-3 inline-block break-all text-xs"
               >
                 {t("landingAppDownload")}

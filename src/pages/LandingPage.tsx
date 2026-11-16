@@ -979,7 +979,8 @@ export default function LandingPage() {
               </p>
               <a
                 href={apkUrl}
-                download="crossmed.apk"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="landing-btn mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-bold text-on-primary shadow-sm"
               >
                 <Icon name="download" className="text-[18px]" />
