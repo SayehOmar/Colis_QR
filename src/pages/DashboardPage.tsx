@@ -38,6 +38,7 @@ import {
   type StatsFilter,
 } from "../dashboardAnalytics";
 import { TeamPanel } from "../components/TeamPanel";
+import { generateShipmentPdf, waybillFromShipment } from "../pdf";
 import {
   DASHBOARD_STATS_QUERY,
   SHIPMENTS_FILTERED_QUERY,
@@ -1856,13 +1857,69 @@ function OrdersPanel({
   const locale =
     language === "ar" ? "ar" : language === "en" ? "en-GB" : "fr-FR";
   const isEmployee = user?.account_role === "employee";
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewCode, setPreviewCode] = useState("");
+  const [pdfBusyId, setPdfBusyId] = useState<number | null>(null);
+  const previewUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
+
+  useEffect(
+    () => () => {
+      if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    },
+    []
+  );
+
+  const closePreview = () => {
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current);
+      return null;
+    });
+    setPreviewCode("");
+  };
+
+  useEffect(() => {
+    if (!previewUrl) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closePreview();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewUrl]);
+
+  const openPdf = async (shipment: Shipment) => {
+    setPdfBusyId(shipment.id);
+    try {
+      const { payload, fields } = waybillFromShipment(shipment);
+      const blob = await generateShipmentPdf(payload, fields, language, {
+        download: false,
+      });
+      const url = URL.createObjectURL(blob);
+      setPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return url;
+      });
+      setPreviewCode(shipment.publicCode || "");
+    } catch {
+      window.alert(t("pdfError"));
+    } finally {
+      setPdfBusyId(null);
+    }
+  };
   // Backend caps recent rows at 500; table shows them all (virtual scroll later if needed).
   const visible = shipments.slice(0, 500);
   return (
+    <>
     <div className="h-full min-h-0 overflow-auto">
       <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
         <thead className="bg-primary text-left text-xs uppercase tracking-wide text-on-primary">
           <tr>
+            <th className="sticky top-0 z-10 bg-primary px-2 py-3 text-center">
+              PDF
+            </th>
             <th
               className="sticky top-0 z-10 bg-primary px-2 py-3 text-center"
               data-tour="delivered"
@@ -1913,6 +1970,7 @@ function OrdersPanel({
             </th>
           </tr>
           <tr className="bg-slate-800 text-[10px] normal-case text-slate-200">
+            <th className="sticky top-10 z-10 min-w-[3.25rem] bg-slate-800 px-2 py-2" />
             <th className="sticky top-10 z-10 min-w-[3.5rem] bg-slate-800 px-2 py-2" />
             <th className="sticky top-10 z-10 min-w-[8rem] bg-slate-800 px-3 py-2" />
             <th className="sticky top-10 z-10 min-w-[5rem] bg-slate-800 px-3 py-2" />
@@ -1965,7 +2023,7 @@ function OrdersPanel({
           {visible.length === 0 ? (
             <tr>
               <td
-                colSpan={22}
+                colSpan={23}
                 className="px-4 py-10 text-center text-on-surface-variant"
               >
                 {loading ? t("loading") : t("noShipments")}
@@ -1989,6 +2047,25 @@ function OrdersPanel({
                       : "hover:bg-surface-container-low/60"
                   }`}
                 >
+                  <td className="px-2 py-2 text-center">
+                    <button
+                      type="button"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-primary/10 disabled:opacity-40"
+                      aria-label={t("viewShipmentPdf")}
+                      title={t("viewShipmentPdf")}
+                      disabled={pdfBusyId === shipment.id}
+                      onClick={() => void openPdf(shipment)}
+                    >
+                      <Icon
+                        name={
+                          pdfBusyId === shipment.id
+                            ? "hourglass_top"
+                            : "picture_as_pdf"
+                        }
+                        className="text-[20px]"
+                      />
+                    </button>
+                  </td>
                   <DeliveredCell
                     shipmentId={shipment.id}
                     delivered={isDelivered}
@@ -2148,6 +2225,42 @@ function OrdersPanel({
         </tbody>
       </table>
     </div>
+    {previewUrl ? (
+      <div
+        className="fixed inset-0 z-[80] flex flex-col bg-black/70 p-3 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t("viewShipmentPdf")}
+      >
+        <div className="mb-3 flex items-center justify-between gap-3 text-white">
+          <p className="font-semibold">
+            {previewCode || t("viewShipmentPdf")}
+          </p>
+          <div className="flex items-center gap-2">
+            <a
+              href={previewUrl}
+              download={`expedition-${previewCode || "shipment"}.pdf`}
+              className="rounded-lg bg-primary px-3 py-1.5 text-sm font-bold text-on-primary"
+            >
+              {t("downloadShipmentPdf")}
+            </a>
+            <button
+              type="button"
+              onClick={closePreview}
+              className="rounded-lg bg-white px-3 py-1.5 text-sm font-bold text-primary"
+            >
+              {t("closePdfPreview")}
+            </button>
+          </div>
+        </div>
+        <iframe
+          title={t("viewShipmentPdf")}
+          src={previewUrl}
+          className="min-h-0 w-full flex-1 rounded-xl bg-white"
+        />
+      </div>
+    ) : null}
+    </>
   );
 }
 

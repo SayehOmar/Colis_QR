@@ -7,7 +7,7 @@ import {
   type LegalDocumentBlock,
 } from "./legalAttestation";
 import { shipmentItemLabel } from "./shipmentItems";
-import type { ParsedPayloadFields } from "./types";
+import type { ParsedPayloadFields, Shipment } from "./types";
 
 const PDF_LABELS: Record<
   Language,
@@ -133,11 +133,74 @@ function drawLegalPages(
   }
 }
 
+/** Rebuild the printable waybill from a stored dashboard shipment. */
+export function waybillFromShipment(shipment: Shipment): {
+  payload: string;
+  fields: ParsedPayloadFields;
+} {
+  const idDocType =
+    shipment.idDocType === "passport" || shipment.idDocType === "cin"
+      ? shipment.idDocType
+      : "";
+  const items = (shipment.items || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const fields: ParsedPayloadFields = {
+    senderName: shipment.senderName || "",
+    senderPhone: shipment.senderPhone || "",
+    receiverName: shipment.receiverName || "",
+    receiverPhone: shipment.receiverPhone || "",
+    address: shipment.address || "",
+    oilLiters: Number(shipment.oilLiters) || 0,
+    estimateWeightKg: Number(shipment.estimateWeightKg) || 0,
+    publicCode: (shipment.publicCode || "").trim(),
+    items,
+    idDocType,
+    idDocNumber: shipment.idDocNumber || "",
+    country: shipment.country || "",
+    regionName: shipment.regionName || "",
+    city: shipment.city || "",
+    postalCode: shipment.postalCode || "",
+    departureAddress: shipment.departureAddress || "",
+    departureCountry: shipment.departureCountry || "",
+    departureRegionName: shipment.departureRegionName || "",
+    departureCity: shipment.departureCity || "",
+    departurePostalCode: shipment.departurePostalCode || "",
+  };
+  const idDoc = fields.idDocType
+    ? `${fields.idDocType}:${fields.idDocNumber}`
+    : fields.idDocNumber;
+  const payload = [
+    fields.senderName,
+    fields.senderPhone,
+    fields.receiverName,
+    fields.receiverPhone,
+    fields.address,
+    String(fields.oilLiters),
+    items.join(","),
+    idDoc,
+    fields.country,
+    fields.regionName,
+    fields.city,
+    fields.postalCode,
+    String(fields.estimateWeightKg),
+    fields.publicCode,
+    fields.departureAddress,
+    fields.departureCountry,
+    fields.departureRegionName,
+    fields.departureCity,
+    fields.departurePostalCode,
+  ].join("|");
+  return { payload, fields };
+}
+
 export async function generateShipmentPdf(
   payload: string,
   fields: ParsedPayloadFields,
-  language: Language = "fr"
-): Promise<void> {
+  language: Language = "fr",
+  options?: { download?: boolean }
+): Promise<Blob> {
   const labels = PDF_LABELS[language] ?? PDF_LABELS.fr;
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -278,5 +341,9 @@ export async function generateShipmentPdf(
   const legalBlocks = buildLegalDocument(language, fields);
   drawLegalPages(doc, legalBlocks, language);
 
-  doc.save(`expedition-${fields.publicCode || Date.now()}.pdf`);
+  const blob = doc.output("blob");
+  if (options?.download !== false) {
+    doc.save(`expedition-${fields.publicCode || Date.now()}.pdf`);
+  }
+  return blob;
 }
