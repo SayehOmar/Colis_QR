@@ -81,14 +81,6 @@ export default function LandingPage() {
         { display: "+216 27 451 103", e164: "21627451103" },
       ],
     },
-    {
-      name: "Adam Transport",
-      image: "/Partners/Adam_Transport.jpeg",
-      phones: [
-        { display: "+33 7 89 29 22 84", e164: "33789292284" },
-        { display: "+216 48 186 500", e164: "21648186500" },
-      ],
-    },
   ] as const;
 
   return (
@@ -747,7 +739,7 @@ export default function LandingPage() {
                 {t("landingPartnersSupport")}
               </p>
             </div>
-            <div className="mx-auto grid max-w-3xl grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="mx-auto grid max-w-sm grid-cols-1 gap-6">
               {partners.map((partner, index) => (
                 <article
                   key={partner.name}
